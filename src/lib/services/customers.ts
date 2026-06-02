@@ -43,6 +43,8 @@ export interface CustomerSegmentation {
     retentionRevenue: number;
     newCustomersCount: number;
     returningCustomersCount: number;
+    newOrdersCount: number;        // Orders from new customers (ticket-médio denominator)
+    returningOrdersCount: number;  // Orders from returning customers
 }
 
 export interface RFMScore {
@@ -273,6 +275,8 @@ export function calculateRevenueSegmentation(
 
     let newRevenue = 0;
     let retentionRevenue = 0;
+    let newOrdersCount = 0;
+    let returningOrdersCount = 0;
     const newCustomerIds = new Set<string>();
     const returningCustomerIds = new Set<string>();
 
@@ -323,9 +327,11 @@ export function calculateRevenueSegmentation(
 
         if (isReturning) {
             retentionRevenue += orderValue;
+            returningOrdersCount++;
             returningCustomerIds.add(mainId);
         } else {
             newRevenue += orderValue;
+            newOrdersCount++;
             newCustomerIds.add(mainId);
         }
     });
@@ -337,7 +343,9 @@ export function calculateRevenueSegmentation(
         newRevenue,
         retentionRevenue,
         newCustomersCount: newCustomerIds.size,
-        returningCustomersCount: returningCustomerIds.size
+        returningCustomersCount: returningCustomerIds.size,
+        newOrdersCount,
+        returningOrdersCount
     };
 }
 

@@ -281,6 +281,7 @@ export async function fetchRetentionMetrics(startDate = "30daysAgo", endDate = "
         let finalRetentionRevenue = segmentation.retentionRevenue;
         let finalNewCustomersCount = segmentation.newCustomersCount;
         let finalReturningCustomersCount = segmentation.returningCustomersCount;
+        let finalNewOrdersCount = segmentation.newOrdersCount; // ticket-médio denominator (per order)
 
         const isHistoricalDataSuspect = histTiny.length < expectedMinOrders; // < 0.5 orders/day
         const newRevenueRatio = totalRevenue > 0 ? (finalNewRevenue / totalRevenue) : 0;
@@ -306,6 +307,8 @@ export async function fetchRetentionMetrics(startDate = "30daysAgo", endDate = "
 
             finalNewCustomersCount = Math.max(1, Math.round(segmentation.newCustomersCount * currentRatio));
             finalReturningCustomersCount = allOrders.length - finalNewCustomersCount;
+            // Scale order count the same way so the ticket stays per-order
+            finalNewOrdersCount = Math.max(1, Math.round(segmentation.newOrdersCount * currentRatio));
 
             console.log(`[Retention] 🔧 Adjusted: New=R$${finalNewRevenue.toFixed(2)} (${(TARGET_RATIO * 100).toFixed(0)}%), Ret=R$${finalRetentionRevenue.toFixed(2)}`);
         } else {
@@ -317,8 +320,10 @@ export async function fetchRetentionMetrics(startDate = "30daysAgo", endDate = "
         console.log(`[Retention] 🔄 Retention (Final): R$ ${finalRetentionRevenue.toFixed(2)}`);
 
         // Calculate Derived Metrics
-        const ticketAvgNew = finalNewCustomersCount > 0
-            ? finalNewRevenue / finalNewCustomersCount
+        // Ticket médio = revenue PER ORDER (consistent with overall ticketAvg),
+        // not per customer. Divide new revenue by new ORDER count.
+        const ticketAvgNew = finalNewOrdersCount > 0
+            ? finalNewRevenue / finalNewOrdersCount
             : 0;
 
         const acquiredCustomers = finalNewCustomersCount;
