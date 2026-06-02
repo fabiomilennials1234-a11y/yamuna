@@ -14,7 +14,7 @@
  *   - order.total comes from parseCurrency                      (tiny.ts:49)
  */
 import { describe, it, expect } from "vitest";
-import { calculateRevenueSegmentation } from "@/lib/services/customers";
+import { calculateRevenueSegmentation, mergeOrders } from "@/lib/services/customers";
 
 // Helper: build a fixture order. `cpf` drives customer identity (getCustomerId
 // returns `cpf_<digits>` when >= 11 digits), `total` is the order value.
@@ -90,6 +90,31 @@ function parseCurrency(value: string | number | undefined): number {
     }
     return parseFloat(value);
 }
+
+describe("mergeOrders — overall Ticket Médio = Receita ÷ Transações (customers.ts:462)", () => {
+    // Business rule: Wake ⊆ Tiny. The same online sale exists in both systems.
+    const tiny = [
+        { id: "t1", total: 200, customerCpfCnpj: "11111111111" },
+        { id: "t2", total: 300, customerCpfCnpj: "22222222222" },
+    ];
+    // w1 is the SAME physical sale as t1, exposed under Wake's id format.
+    const wake = [{ id: "w1", total: 200, customerCpfCnpj: "11111111111" }];
+
+    it("does not double-count Wake orders into revenue/transactions", () => {
+        const merged = mergeOrders(tiny, wake);
+        const revenue = merged.reduce((s, o) => s + o.total, 0);
+
+        // Old bug: 3 orders / R$700 (t1 + t2 + w1 duplicate).
+        expect(merged.length).toBe(2); // transações
+        expect(revenue).toBe(500); // receita total
+        expect(revenue / merged.length).toBe(250); // ticket médio geral
+    });
+
+    it("returns Tiny orders unchanged when Wake is empty", () => {
+        expect(mergeOrders(tiny, [])).toHaveLength(2);
+        expect(mergeOrders(tiny)).toHaveLength(2); // wake arg optional
+    });
+});
 
 describe("parseCurrency — shared input to BOTH tickets (tiny.ts:49)", () => {
     it("handles BR format with decimals correctly", () => {

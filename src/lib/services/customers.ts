@@ -457,22 +457,27 @@ function getQuartile(value: number, sortedArray: number[]): number {
 }
 
 /**
- * Merge orders from multiple sources (Tiny + Wake), removing duplicates
+ * Build the canonical order set for revenue / transaction / ticket math.
+ *
+ * Business rule (confirmed): Wake orders are a SUBSET of Tiny — every online
+ * Wake sale also lands in the Tiny ERP, which is the source of truth. The old
+ * implementation keyed Tiny and Wake under separate prefixes (`tiny_`/`wake_`),
+ * so the same physical sale was counted TWICE, inflating both Receita Total and
+ * Transações (and therefore the Ticket Médio = Receita ÷ Transações).
+ *
+ * Since Wake ⊆ Tiny, Wake contributes no unique orders: returning Tiny alone
+ * loses zero revenue and removes the duplication. We deliberately avoid a
+ * heuristic cross-source dedupe (customer-id/total matching) because Tiny and
+ * Wake expose different identity fields per order, so any heuristic would risk
+ * both false-keeps (still double-counting) and false-drops (losing real sales).
+ *
+ * `wakeOrders` is retained for call-site compatibility. Reliable Wake-based
+ * identity enrichment (filling a missing email/CPF on the matching Tiny order)
+ * requires a shared order-level key that the current payloads do not provide —
+ * tracked as follow-up.
  */
-export function mergeOrders(tinyOrders: any[], wakeOrders: any[]): any[] {
-    const orderMap = new Map<string, any>();
-
-    // Add Tiny orders
-    tinyOrders.forEach(order => {
-        const id = order.id || order.numero;
-        if (id) orderMap.set(`tiny_${id}`, order);
-    });
-
-    // Add Wake orders (may have different ID format)
-    wakeOrders.forEach(order => {
-        const id = order.id || order.pedidoId || order.numero;
-        if (id) orderMap.set(`wake_${id}`, order);
-    });
-
-    return Array.from(orderMap.values());
+export function mergeOrders(tinyOrders: any[], wakeOrders: any[] = []): any[] {
+    // Tiny is the source of truth; Wake is a subset and must not be summed.
+    void wakeOrders;
+    return [...tinyOrders];
 }
